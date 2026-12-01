@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - run: npm ci
+      - run: npm install
       - run: npm run build
       - run: npx cap add android
       - run: npx cap sync android
@@ -106,7 +106,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm run build
       - run: npm run desktop:dist
       - name: Generate SHA256 checksums
