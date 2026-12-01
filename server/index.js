@@ -29,14 +29,17 @@ async function paystack(path, options = {}) {
   return body.data;
 }
 async function ensureSchema() {
-  await pool.query(`CREATE TABLE IF NOT EXISTS billing_customers (
+  // Dedicated namespace: never create or modify billing objects in the shared default schema.
+  await pool.query("CREATE SCHEMA IF NOT EXISTS voicetype");
+  await pool.query(`CREATE TABLE IF NOT EXISTS voicetype.billing_customers (
     id BIGSERIAL PRIMARY KEY, access_token_hash TEXT NOT NULL UNIQUE, email TEXT NOT NULL,
     reference TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'pending'
       CHECK (status IN ('pending','active','past_due','cancelled','failed')),
     paystack_customer_code TEXT, paystack_subscription_code TEXT, next_payment_date TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
-  await pool.query("CREATE INDEX IF NOT EXISTS billing_customers_email_idx ON billing_customers (lower(email))");
+  await pool.query("CREATE INDEX IF NOT EXISTS billing_customers_email_idx ON voicetype.billing_customers (lower(email))");
+  await pool.query("CREATE INDEX IF NOT EXISTS billing_customers_reference_idx ON voicetype.billing_customers (reference)");
 }
 app.get("/health", (_req, res) => res.json({ ok: true, service: "voicetype-word-billing" }));
 app.get("/api/billing/config", (_req, res) => res.json({ price: 4999, currency: "ZAR", interval: "monthly", name: "VoiceType Word Premium" }));
@@ -44,14 +47,14 @@ app.get("/api/billing/config", (_req, res) => res.json({ price: 4999, currency: 
 app.post("/api/billing/checkout", async (req, res) => {
   try {
     const email = String(req.body?.email || "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Enter a valid email address." });
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: "Enter a valid email address." });
     const token = crypto.randomBytes(32).toString("base64url");
     const reference = "vtw_" + crypto.randomUUID().replaceAll("-", "");
     const tokenHash = hash(token);
-    await pool.query("INSERT INTO billing_customers (access_token_hash,email,reference,status) VALUES ($1,$2,$3,'pending')", [tokenHash,email,reference]);
+    await pool.query("INSERT INTO voicetype.billing_customers (access_token_hash,email,reference,status) VALUES ($1,$2,$3,'pending')", [tokenHash,email,reference]);
     const data = await paystack("/transaction/initialize", { method: "POST", body: JSON.stringify({
       email, amount: 4999, currency: "ZAR", plan: process.env.PAYSTACK_PLAN_CODE,
-      reference, callback_url: process.env.APP_BASE_URL.replace(/\/$/, "") + "/?billing=return",
+      reference, callback_url: process.env.APP_BASE_URL.replace(/\\/$/, "") + "/?billing=return",
       metadata: { product: "VoiceType Word Premium", interval: "monthly", amount_zar: "49.99" }
     }) });
     res.json({ authorizationUrl: data.authorization_url, accessToken: token, reference });
@@ -63,9 +66,9 @@ app.post("/api/billing/checkout", async (req, res) => {
 
 app.get("/api/billing/status", async (req, res) => {
   try {
-    const token = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const token = String(req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
     if (token.length < 32) return res.status(401).json({ error: "A valid billing access token is required." });
-    const result = await pool.query("SELECT status,next_payment_date FROM billing_customers WHERE access_token_hash=$1 LIMIT 1", [hash(token)]);
+    const result = await pool.query("SELECT status,next_payment_date FROM voicetype.billing_customers WHERE access_token_hash=$1 LIMIT 1", [hash(token)]);
     if (!result.rowCount) return res.status(404).json({ status: "not_found" });
     res.set("Cache-Control", "no-store").json({ status: result.rows[0].status, nextPaymentDate: result.rows[0].next_payment_date });
   } catch (error) {
@@ -85,15 +88,19 @@ app.post("/api/billing/webhook", async (req, res) => {
     if (event.event === "charge.success" && data.reference) {
       const verified = await paystack("/transaction/verify/" + encodeURIComponent(data.reference));
       if (verified.status === "success" && verified.currency === "ZAR" && verified.amount === 4999) {
-        await pool.query("UPDATE billing_customers SET status='active',paystack_customer_code=$2,updated_at=NOW() WHERE reference=$1", [data.reference, verified.customer?.customer_code || null]);
+        await pool.query("UPDATE voicetype.billing_customers SET status='active',paystack_customer_code=$2,updated_at=NOW() WHERE reference=$1", [data.reference, verified.customer?.customer_code || null]);
       }
     } else if (event.event === "subscription.create" && data.subscription_code) {
-      await pool.query("UPDATE billing_customers SET paystack_subscription_code=$1,paystack_customer_code=COALESCE($2,paystack_customer_code),next_payment_date=$3,updated_at=NOW() WHERE paystack_customer_code=$2 OR email=lower($4)",
-        [data.subscription_code, data.customer?.customer_code || null, data.next_payment_date || null, data.customer?.email || ""]);
-    } else if (event.event === "invoice.payment_failed" && data.customer?.email) {
-      await pool.query("UPDATE billing_customers SET status='past_due',updated_at=NOW() WHERE lower(email)=lower($1) AND status='active'", [data.customer.email]);
+      // Link the subscription only to the customer identified by the Paystack customer code.
+      const customerCode = data.customer?.customer_code;
+      if (customerCode) {
+        await pool.query("UPDATE voicetype.billing_customers SET paystack_subscription_code=$1,next_payment_date=$3,updated_at=NOW() WHERE reference=(SELECT reference FROM voicetype.billing_customers WHERE paystack_customer_code=$2 ORDER BY created_at DESC LIMIT 1)",
+          [data.subscription_code, customerCode, data.next_payment_date || null]);
+      }
+    } else if (event.event === "invoice.payment_failed" && data.subscription?.subscription_code) {
+      await pool.query("UPDATE voicetype.billing_customers SET status='past_due',updated_at=NOW() WHERE paystack_subscription_code=$1 AND status='active'", [data.subscription.subscription_code]);
     } else if (event.event === "subscription.disable" && data.subscription_code) {
-      await pool.query("UPDATE billing_customers SET status='cancelled',updated_at=NOW() WHERE paystack_subscription_code=$1", [data.subscription_code]);
+      await pool.query("UPDATE voicetype.billing_customers SET status='cancelled',updated_at=NOW() WHERE paystack_subscription_code=$1", [data.subscription_code]);
     }
     res.sendStatus(200);
   } catch (error) {
