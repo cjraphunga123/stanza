@@ -1,13 +1,6 @@
-name: VoiceType Word Windows installer
+name: VoiceType Word Windows installer (manual)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "electron/**"
-      - "package.json"
-      - ".github/workflows/package-windows.yml"
 permissions:
   contents: read
 jobs:
@@ -25,4 +18,4 @@ jobs:
         with:
           name: voicetype-word-windows-installer
           path: dist/*.exe
-          if-no-files-found: warn
+          if-no-files-found: error
