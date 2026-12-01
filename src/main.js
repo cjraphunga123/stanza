@@ -15,7 +15,7 @@ try { rememberDraft.checked = localStorage.getItem(DRAFT_KEY + "-enabled") === "
 languages.forEach(([label,value]) => { const o=document.createElement("option"); o.textContent=label; o.value=value; language.append(o); });
 language.value = "en-ZA";
 function saveDraft(){if(!rememberDraft.checked)return;try{localStorage.setItem(DRAFT_KEY,editor.value);draftStatus.textContent="Draft saved on this device.";}catch{draftStatus.textContent="Could not save locally. Check device storage settings.";}}
-function count(){const t=editor.value;document.querySelector("#wordCount").textContent=(t.trim()?t.trim().split(/\s+/).length:0)+" words · "+t.length+" characters";}
+function count(){const t=editor.value;document.querySelector("#wordCount").textContent=(t.trim()?t.trim().split(/\s+/).length:0)+" words · "+t.length+" characters";saveDraft();}
 function say(a,b){status.textContent=a;hint.textContent=b;}
 function listeningUI(on){mic.classList.toggle("recording",on);mic.innerHTML=on?"<span>■</span>":"<span>🎙</span>";mic.setAttribute("aria-label",on?"Stop voice typing":"Start voice typing");}
 function insert(text){const s=editor.selectionStart??editor.value.length,e=editor.selectionEnd??editor.value.length;editor.setRangeText(text,s,e,"end");editor.dispatchEvent(new Event("input",{bubbles:true}));}
