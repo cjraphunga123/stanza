@@ -1,0 +1,9 @@
+{
+  "name": "VoiceType Word",
+  "short_name": "VoiceType",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#123b63",
+  "icons": []
+}
