@@ -2,6 +2,10 @@
 
 Node/Express API for Paystack monthly subscriptions. The API charges **ZAR 4,999 cents (R49.99) monthly** through a Paystack plan.
 
+## Database isolation
+
+VoiceType uses the dedicated PostgreSQL schema `voicetype`; all billing tables are schema-qualified and do not share the default `public` namespace used by other apps. On API startup, `server/index.js` runs `CREATE SCHEMA IF NOT EXISTS voicetype` and creates the required tables and indexes inside that schema. The repeatable SQL migration is `migrations/001_create_voicetype_schema.sql` (run from the `server` directory). This is a namespace boundary, not separate database credentials or separate storage: the test database is still shared with AridCyanState and expires on 17 December 2026. Use only test data; do not enable live payments or store sensitive production customer data there.
+
 ## Required environment variables
 - `DATABASE_URL`: PostgreSQL connection string
 - `PAYSTACK_SECRET_KEY`: Paystack secret key (server only; never put it in the app)
