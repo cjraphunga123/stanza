@@ -53,7 +53,7 @@ try { rememberDraft.checked = localStorage.getItem(DRAFT_KEY + "-enabled") === "
 languages.forEach(([label,value]) => { const o=document.createElement("option"); o.textContent=label; o.value=value; language.append(o); });
 language.value = "en-ZA";
 function saveDraft(){if(!rememberDraft.checked)return;try{localStorage.setItem(DRAFT_KEY,editor.value);draftStatus.textContent="Draft saved on this device.";}catch{draftStatus.textContent="Could not save locally. Check device storage settings.";}}
-function count(){const t=editor.value;const words=wordTotal(t);document.querySelector("#wordCount").textContent=words+" words · "+t.length+" characters"+(premiumActive?"":" · "+Math.max(0,FREE_WORD_LIMIT-words)+" free words left");saveDraft();}
+function count(){let t=editor.value;if(!premiumActive&&wordTotal(t)>FREE_WORD_LIMIT){editor.value=truncateWords(t);t=editor.value;}const words=wordTotal(t);document.querySelector("#wordCount").textContent=words+" words · "+t.length+" characters"+(premiumActive?"":" · "+Math.max(0,FREE_WORD_LIMIT-words)+" free words left");saveDraft();if(!premiumActive&&words>=FREE_WORD_LIMIT&&shouldListen){stop("Free plan limit reached","You have reached 300 words. Upgrade to Premium for unlimited dictation.");}}
 function say(a,b){status.textContent=a;hint.textContent=b;}
 function listeningUI(on){mic.classList.toggle("recording",on);mic.innerHTML=on?"<span>■</span>":"<span>🎙</span>";mic.setAttribute("aria-label",on?"Stop voice typing":"Start voice typing");}
 function insert(text){const s=editor.selectionStart??editor.value.length,e=editor.selectionEnd??editor.value.length;editor.setRangeText(text,s,e,"end");editor.dispatchEvent(new Event("input",{bubbles:true}));}
