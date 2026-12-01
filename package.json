@@ -1,17 +1,33 @@
 {
   "name": "voicetype-word",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "android:sync": "cap sync android",
+    "desktop": "electron .",
+    "desktop:dist": "electron-builder --win nsis"
   },
   "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
     "docx": "^9.5.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "electron": "^37.2.6",
+    "electron-builder": "^26.0.12",
     "vite": "^6.4.1"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "za.voicetype.word",
+    "productName": "VoiceType Word",
+    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "win": { "target": ["nsis"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
   }
 }
