@@ -18,3 +18,7 @@ Speech recognition is supplied by the browser/device and may require internet. L
 
 ## Privacy
 No app-owned audio upload or cloud document sync is implemented. Browser speech recognition may send audio to the browser/device vendor's service. Review that provider's privacy terms before dictating sensitive content. By default, documents remain in the page until exported or copied. Saved documents and opted-in draft recovery use local browser/device storage and do not sync to other devices. Avoid saving sensitive documents on shared devices.
+
+
+## Publishing and monetisation
+See [docs/PUBLISHING_AND_MONETISATION.md](docs/PUBLISHING_AND_MONETISATION.md) for Android/Windows distribution, the R49.99/month Paystack plan, deployment configuration, release signing, and launch blockers.
